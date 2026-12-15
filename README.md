@@ -28,3 +28,8 @@ docker compose --profile gpu run --rm train
 ```
 
 Training-hardware choice and cost per hour: `docs/decisions/0002-training-hardware.md`.
+
+## Decisions and experiment notes (ISS-005)
+
+- Architecture decisions are recorded as ADRs in `docs/decisions/`; start with `docs/decisions/0001-record-decisions.md`.
+- Every experiment run starts from `experiments/_template.md` (hypothesis and stop rule filled in before the run).
