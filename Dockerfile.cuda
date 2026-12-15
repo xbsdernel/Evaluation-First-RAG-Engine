@@ -1,0 +1,37 @@
+# CUDA training image for rag-engine (ISS-003).
+# The PyTorch wheel bundles its CUDA runtime (cu121); the host driver/NVIDIA
+# container toolkit provides GPU access at runtime (compose `train` service).
+# cu121 wheels need driver >= 530.30 (CUDA 12.1); the dev host runs 546.30.
+# Tag with the git SHA at build time, e.g.:
+#   docker build -f Dockerfile.cuda --build-arg GIT_SHA=$(git rev-parse --short HEAD) -t rag-engine-train:<sha> .
+FROM python:3.12.12-slim-bookworm
+
+ARG GIT_SHA=unknown
+# Pinned torch + CUDA wheel index; bump both together.
+ARG TORCH_VERSION=2.5.1+cu121
+LABEL org.opencontainers.image.revision="$GIT_SHA" \
+      org.opencontainers.image.title="rag-engine-train"
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    NVIDIA_VISIBLE_DEVICES=all \
+    NVIDIA_DRIVER_CAPABILITIES=compute,utility
+
+WORKDIR /app
+
+COPY requirements.lock ./
+RUN pip install --upgrade pip==25.3 \
+ && pip install -r requirements.lock \
+ && pip install "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cu121
+
+COPY pyproject.toml ./
+COPY src ./src
+COPY tests ./tests
+COPY scripts ./scripts
+RUN pip install -e . --no-deps
+
+RUN useradd --create-home appuser && chown -R appuser:appuser /app
+USER appuser
+
+CMD ["python", "scripts/check_gpu.py"]
