@@ -50,3 +50,6 @@ Thumbs.db
 
 # Docker artefacts (added in ISS-003)
 *.tar
+
+# Local-only project documentation (roadmap, backlog) — never commit
+docs-local/
