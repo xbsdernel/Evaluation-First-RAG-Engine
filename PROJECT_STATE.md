@@ -10,6 +10,7 @@
 |---|---|---|---|---|
 | ISS-001 | Project scaffold: package layout, CLI stub, and Pydantic schemas | `feat/001-project-scaffold` | `b04a8a6` | ✅ Done |
 | ISS-002 | Git hygiene, DVC data versioning, and experiment tracking | `feat/002-dvc-experiment-tracking` | `969e368` | ✅ Done |
+| ISS-003 | Docker dev image and GPU environment | `feat/003-docker-gpu-environment` | `b5452e6` (+ state commit) | ✅ Done (see Known Limitations) |
 
 ---
 
@@ -44,7 +45,18 @@ d:\rag-engine\
 │   └── unit/
 │       ├── __init__.py
 │       ├── test_schemas.py     # 43 schema tests — all passing
-│       └── test_tracker.py     # 7 experiment tracker tests — all passing
+│       ├── test_tracker.py     # 7 experiment tracker tests — all passing
+│       └── test_docker_config.py # 5 ISS-003 Docker/lockfile/compose/GPU-report tests
+├── Dockerfile                  # CPU dev image (pinned python:3.12.12, lockfile, GIT_SHA label)
+├── Dockerfile.cuda             # CUDA training image (same base + torch==2.5.1+cu121)
+├── docker-compose.yml          # dev, train (gpu profile), postgres:16-alpine, redis:7-alpine stubs
+├── requirements.lock           # Exact pins for runtime+dev deps (ISS-003)
+├── .dockerignore
+├── scripts/
+│   └── check_gpu.py            # Prints torch.cuda.is_available(), GPU name, free/total MiB
+├── docs/
+│   └── decisions/
+│       └── 0002-training-hardware.md  # ADR: local RTX 3060 first, cloud overflow
 ├── experiments/
 │   └── runs.jsonl              # Initial dummy run logged with config hash and commit SHA
 ├── data/
@@ -63,8 +75,9 @@ d:\rag-engine\
 
 ### Test status
 ```
-50 passed in 0.79s  (Python 3.12.3, pytest-9.2.0)
+55 passed  (Python 3.12.3, pytest-9.2.0) — 50 pre-existing + 5 new ISS-003 tests
 Ruff check: All checks passed!
+docker compose config: valid (client-side; daemon unavailable, see Known Limitations)
 ```
 
 ### Python environment
@@ -86,6 +99,12 @@ Ruff check: All checks passed!
 | DVC data tracking with local remote | `data/raw/` is tracked via DVC (`data/raw.dvc`), stored in local remote, reproducible via `dvc pull` and `dvc repro` |
 | JSONL experiment tracking | `ExperimentRun` with deterministic `config_hash` (SHA-256[:16]) and git commit SHA logged to `experiments/runs.jsonl` |
 | GitHub Actions CI | Standardized `.github/workflows/ci.yml` verifying linting (`ruff check .`) and unit tests (`pytest`) |
+| Pinned lockfile + SHA-tagged images | `requirements.lock` exact pins; both Dockerfiles take `GIT_SHA` build arg → OCI revision label; compose tags `rag-engine-dev/train:${GIT_SHA}` |
+| Torch only in CUDA image | `torch==2.5.1+cu121` installed in `Dockerfile.cuda` only (not in `pyproject.toml`); cu121 needs host driver ≥530.30 (dev host 546.30) |
+| GPU behind compose profile | `train` service (NVIDIA device reservation) runs only under `--profile gpu`; Postgres/Redis are stubs until ISS-028/038 |
+| Local-first training hardware (ADR 0002) | Dev-host RTX 3060 6 GB at ~$0.04/hr electricity est.; cloud A100/T4 kept as documented overflow. `0001` reserved for ISS-005 |
+| Local-only docs | Roadmap/backlog live in git-ignored `docs-local/`; never committed. Issue ADRs under `docs/decisions/` are repo artifacts |
+| Merge-commit PRs (from ISS-003) | Multiple logical commits per PR preserved in `main`; no squash-merge |
 
 ---
 
@@ -100,30 +119,31 @@ Ruff check: All checks passed!
 | `pytest` | `>=8.2` (dev) | Test runner |
 | `pytest-cov` | `>=5.0` (dev) | Coverage |
 | `ruff` | `>=0.4` (dev) | Linting |
+| `torch` | `==2.5.1+cu121` (Dockerfile.cuda only) | CUDA training runtime; exact versions of all other deps in `requirements.lock` |
 
 ---
 
 ## Known Limitations
 
 - CLI `evaluate` and `reproduce` sub-commands are stubs; they exit 0 with a message.
-- Docker dev and CUDA images are not yet created (ISS-003).
+- Docker daemon was unavailable on the dev host during ISS-003 (Docker Desktop engine returned HTTP 500), so images were **not built or run** and `torch.cuda.is_available()` inside the `train` container is **unverified**. `docker compose config` validates client-side and 5 static tests pass. First action when the daemon is healthy: `docker compose --profile gpu run --rm train`.
 - LLM gateway not yet implemented (ISS-004).
-- ADR and experiment note templates not yet committed (ISS-005).
+- ADR template (`0001`) and experiment note templates not yet committed (ISS-005); ADR 0002 was created ahead of it.
 
 ---
 
 ## Next Implementation Step
 
-**ISS-003 · Docker dev image and GPU environment**
+**Pre-step:** verify ISS-003 in a healthy Docker daemon (`docker compose build dev && docker compose run --rm dev`, then `--profile gpu run --rm train`); record outcome in the PR.
 
-- Branch: `feat/003-docker-gpu-environment`
+**ISS-004 · LLM gateway: unified interface, caching, and cost tracing** (GitHub #4)
+
+- Branch: `feat/004-llm-gateway`
 - Key tasks:
-  1. Write `Dockerfile` for CPU services with pinned dependencies.
-  2. Write `Dockerfile.cuda` for GPU training with PyTorch CUDA environment.
-  3. Create `docker-compose.yml` for local service orchestration (including Postgres and Redis service stubs).
-  4. Document training hardware choice and cost-per-hour as an ADR in `docs/decisions/`.
-  5. Verify containerized environment and PyTorch GPU readiness check.
+  1. `generate(messages, schema=None)` interface over hosted and local models, with a fake backend for offline tests.
+  2. Disk cache keyed on `(model, prompt_hash, parameters)`.
+  3. Cost, latency, and token counts recorded in `TraceEvent` on every call; prompts as versioned files with content hashes in run records.
 
 ---
 
-*Last updated after: ISS-002 — 2026-11-17*
+*Last updated after: ISS-003 — 2026-12-15*
