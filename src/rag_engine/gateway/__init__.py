@@ -6,10 +6,16 @@ from rag_engine.gateway.backends import (
     FakeBackend,
     OpenAICompatibleBackend,
 )
+from rag_engine.gateway.cache import DiskCache
+from rag_engine.gateway.prompts import PromptRecord, PromptStore, content_hash
 
 __all__ = [
     "Backend",
     "BackendResponse",
+    "DiskCache",
     "FakeBackend",
     "OpenAICompatibleBackend",
+    "PromptRecord",
+    "PromptStore",
+    "content_hash",
 ]
