@@ -1,6 +1,6 @@
 # Pinned dependency lockfile for rag-engine (runtime + dev), generated for ISS-003.
 # Regenerate with: pip freeze filtered to the dependency closure of ".[dev]"
-# (see PROJECT_STATE.md). Torch is pinned separately in Dockerfile.cuda.
+# (see docs-local/PROJECT_STATE.md, local-only). Torch is pinned separately in Dockerfile.cuda.
 annotated-types==0.8.0
 click==8.5.1
 colorama==0.4.6
