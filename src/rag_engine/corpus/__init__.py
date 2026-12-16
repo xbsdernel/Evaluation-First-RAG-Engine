@@ -1,5 +1,18 @@
 """Corpus pipeline package: token budgets (ISS-011), chunking (ISS-012)."""
 
+from rag_engine.corpus.selection import (
+    RUBRIC_DIMENSIONS,
+    ClosedBookProbe,
+    CorpusCandidate,
+    ProbeQuestion,
+    ProbeResult,
+    QuestionScore,
+    SelectionDecision,
+    keyword_score,
+    load_candidates,
+    render_decision_adr,
+    select_winner,
+)
 from rag_engine.corpus.token_budget import (
     ChunkBudget,
     DistributionStats,
@@ -14,14 +27,25 @@ from rag_engine.corpus.token_budget import (
 )
 
 __all__ = [
+    "RUBRIC_DIMENSIONS",
     "ChunkBudget",
+    "ClosedBookProbe",
+    "CorpusCandidate",
     "DistributionStats",
     "HuggingFaceTokenizer",
+    "ProbeQuestion",
+    "ProbeResult",
+    "QuestionScore",
     "RegexTokenizer",
+    "SelectionDecision",
     "Tokenizer",
     "WhitespaceTokenizer",
     "derive_chunk_budget",
     "histogram_svg",
+    "keyword_score",
+    "load_candidates",
+    "render_decision_adr",
+    "select_winner",
     "token_length_distribution",
     "word_vs_token_counts",
 ]
